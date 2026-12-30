@@ -24,11 +24,7 @@ import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
-try:
-    from dotenv import load_dotenv
-    load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "env", ".env"))
-except ImportError:
-    pass
+from config import load_config
 
 try:
     import redis
@@ -74,8 +70,8 @@ def print_table(title, rows):
         print(f"{name:<20}{fmt(a):>14}{fmt(b):>16}{ratio:>14}")
 
 
-def env_bool(name: str, default: str = "false") -> bool:
-    value = os.environ.get(name, default).strip().lower()
+def env_bool(name: str, config: dict[str, str], default: str = "false") -> bool:
+    value = config.get(name, default).strip().lower()
     if value in {"1", "true", "yes"}:
         return True
     if value in {"0", "false", "no"}:
@@ -83,7 +79,7 @@ def env_bool(name: str, default: str = "false") -> bool:
     raise ValueError(f"{name} must be true/false")
 
 
-def connect_redis(host, port):
+def connect_redis(host, port, config: dict[str, str]):
     if redis is None:
         print("[略過 Redis] 未安裝 redis 套件 (pip install redis)")
         return None
@@ -92,9 +88,9 @@ def connect_redis(host, port):
             host=host,
             port=port,
             db=0,
-            ssl=env_bool("REDIS_SSL"),
-            username=os.environ.get("REDIS_USERNAME") or None,
-            password=os.environ.get("REDIS_PASSWORD") or None,
+            ssl=env_bool("REDIS_SSL", config),
+            username=config.get("REDIS_USERNAME") or None,
+            password=config.get("REDIS_PASSWORD") or None,
         )
         r.ping()
         return r
@@ -110,11 +106,11 @@ def cleanup_redis_keys(r, prefix, n, big_count):
         r.delete(*keys[start:start + 500])
 
 
-def connect_azure():
+def connect_azure(config: dict[str, str]):
     if BlobServiceClient is None:
         print("[略過 Azure] 未安裝 azure-storage-blob (pip install azure-storage-blob)")
         return None
-    conn = os.environ.get("AZURE_STORAGE_CONNECTION_STRING")
+    conn = config.get("AZURE_STORAGE_CONNECTION_STRING")
     if not conn:
         print("[略過 Azure] 未設定環境變數 AZURE_STORAGE_CONNECTION_STRING")
         return None
@@ -232,17 +228,18 @@ def bench_big(count, mb, r, container, workers, prefix):
 
 
 def main():
+    config = load_config()
     ap = argparse.ArgumentParser()
-    ap.add_argument("--host", default=os.environ.get("REDIS_HOST", "127.0.0.1"))
-    ap.add_argument("--port", type=int, default=int(os.environ.get("REDIS_PORT", 6379)))
+    ap.add_argument("--host", default=config.get("REDIS_HOST", "127.0.0.1"))
+    ap.add_argument("--port", type=int, default=int(config.get("REDIS_PORT", "6379")))
     ap.add_argument("--n", type=int, default=200, help="小記錄筆數(blob 走網路,勿設太大)")
     ap.add_argument("--big-count", type=int, default=3)
     ap.add_argument("--big-mb", type=int, default=8, help="Redis 單值上限 512 MB")
     ap.add_argument("--workers", type=int, default=16)
     args = ap.parse_args()
 
-    r = connect_redis(args.host, args.port)
-    container = connect_azure()
+    r = connect_redis(args.host, args.port, config)
+    container = connect_azure(config)
     prefix = f"compaire:{uuid.uuid4().hex}:"
     try:
         bench_small(args.n, r, container, args.workers, prefix)

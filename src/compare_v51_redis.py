@@ -10,9 +10,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import redis
-from dotenv import dotenv_values
+from config import load_config
 
-ENV_FILE = Path(__file__).resolve().parents[1] / "env" / ".env.dev"
 RESULT_DIR = Path(__file__).resolve().parents[1] / "result"
 VERSIONS = {
     "V50": ("VECTOR_PKL_V50", "aia_intent:"),
@@ -202,13 +201,13 @@ def main(version: str = "V51") -> int:
     started_at = datetime.now().astimezone()
     start = time.perf_counter()
     print(f"Started at: {started_at.isoformat(timespec='seconds')}", flush=True)
-    cfg = dotenv_values(ENV_FILE)
+    cfg = load_config()
     path = cfg.get(env_key)
     host = cfg.get("REDIS_HOST")
     port = cfg.get("REDIS_PORT")
     ssl = (cfg.get("REDIS_SSL") or "false").strip().lower()
     if not path or not host or not port:
-        raise ValueError(f"Set {env_key}, REDIS_HOST and REDIS_PORT in env/.env.dev")
+        raise ValueError(f"Set {env_key}, REDIS_HOST and REDIS_PORT in the environment or env/.env.local")
     if ssl not in {"true", "false", "1", "0", "yes", "no"}:
         raise ValueError("REDIS_SSL must be true or false")
     port_number = int(port)

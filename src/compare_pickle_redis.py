@@ -11,7 +11,7 @@
   python compare_pickle_redis.py [--host 127.0.0.1] [--port 6379] [--n 10000]
 
 若連不上 Redis,只會執行 pickle 的部分並提示。
-Redis 使用 env/.env 的 TLS/驗證設定和 db 0;每次測試使用專屬 key,不會清空共用資料。
+Redis 使用 env/.env.local 的 TLS/驗證設定和 db 0;每次測試使用專屬 key,不會清空共用資料。
 注意:pickle 載入不受信任的檔案可執行任意程式碼,Redis 內存放 pickle 也有同樣風險。
 """
 import argparse
@@ -22,11 +22,7 @@ import tempfile
 import time
 import uuid
 
-try:
-    from dotenv import load_dotenv
-    load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "env", ".env"))
-except ImportError:
-    pass
+from config import load_config
 
 try:
     import redis
@@ -58,8 +54,8 @@ def fmt(sec: float) -> str:
     return f"{sec * 1000:10.2f} ms"
 
 
-def env_bool(name: str, default: str = "false") -> bool:
-    value = os.environ.get(name, default).strip().lower()
+def env_bool(name: str, config: dict[str, str], default: str = "false") -> bool:
+    value = config.get(name, default).strip().lower()
     if value in {"1", "true", "yes"}:
         return True
     if value in {"0", "false", "no"}:
@@ -67,7 +63,7 @@ def env_bool(name: str, default: str = "false") -> bool:
     raise ValueError(f"{name} must be true/false")
 
 
-def connect_redis(host: str, port: int):
+def connect_redis(host: str, port: int, config: dict[str, str]):
     if redis is None:
         print("[略過] 未安裝 redis 套件 (pip install redis)")
         return None
@@ -76,9 +72,9 @@ def connect_redis(host: str, port: int):
             host=host,
             port=port,
             db=0,
-            ssl=env_bool("REDIS_SSL"),
-            username=os.environ.get("REDIS_USERNAME") or None,
-            password=os.environ.get("REDIS_PASSWORD") or None,
+            ssl=env_bool("REDIS_SSL", config),
+            username=config.get("REDIS_USERNAME") or None,
+            password=config.get("REDIS_PASSWORD") or None,
         )
         r.ping()
         return r
@@ -93,9 +89,10 @@ def delete_keys(r, keys: list[str]) -> None:
 
 
 def main():
+    config = load_config()
     ap = argparse.ArgumentParser()
-    ap.add_argument("--host", default=os.environ.get("REDIS_HOST", "127.0.0.1"))
-    ap.add_argument("--port", type=int, default=int(os.environ.get("REDIS_PORT", 6379)))
+    ap.add_argument("--host", default=config.get("REDIS_HOST", "127.0.0.1"))
+    ap.add_argument("--port", type=int, default=int(config.get("REDIS_PORT", "6379")))
     ap.add_argument("--n", type=int, default=10000, help="資料筆數")
     args = ap.parse_args()
 
@@ -104,7 +101,7 @@ def main():
     prefix = f"compaire:{uuid.uuid4().hex}:"
     redis_data = {f"{prefix}{key}": value for key, value in data.items()}
     path = os.path.join(tempfile.gettempdir(), "compare_data.pkl")
-    r = connect_redis(args.host, args.port)
+    r = connect_redis(args.host, args.port, config)
 
     results = []  # (項目, pickle, redis)
 

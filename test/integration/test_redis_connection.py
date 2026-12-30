@@ -1,13 +1,15 @@
-"""Verify Redis connectivity using the settings in env/.env."""
-import os
+"""Verify Redis connectivity using the settings in env/.env.local."""
+import sys
 from pathlib import Path
 
 import redis
-from dotenv import load_dotenv
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from src.config import load_config
 
 
-def env_bool(name: str, default: str = "false") -> bool:
-    value = os.environ.get(name, default).strip().lower()
+def env_bool(name: str, config: dict[str, str], default: str = "false") -> bool:
+    value = config.get(name, default).strip().lower()
     if value in {"1", "true", "yes"}:
         return True
     if value in {"0", "false", "no"}:
@@ -16,20 +18,19 @@ def env_bool(name: str, default: str = "false") -> bool:
 
 
 def main() -> int:
-    env_file = Path(__file__).resolve().parents[2] / "env" / ".env"
-    load_dotenv(env_file)
+    config = load_config()
 
-    host = os.environ.get("REDIS_HOST")
-    port_value = os.environ.get("REDIS_PORT")
+    host = config.get("REDIS_HOST")
+    port_value = config.get("REDIS_PORT")
     if not host or not port_value:
-        print(f"Missing REDIS_HOST or REDIS_PORT in {env_file}")
+        print("Missing REDIS_HOST or REDIS_PORT in the environment or env/.env.local")
         return 1
 
     try:
         port = int(port_value)
         if not 1 <= port <= 65535:
             raise ValueError("REDIS_PORT must be between 1 and 65535")
-        use_tls = env_bool("REDIS_SSL")
+        use_tls = env_bool("REDIS_SSL", config)
     except ValueError as exc:
         print(f"Invalid Redis configuration: {exc}")
         return 1
@@ -38,8 +39,8 @@ def main() -> int:
         host=host,
         port=port,
         db=0,
-        username=os.environ.get("REDIS_USERNAME") or None,
-        password=os.environ.get("REDIS_PASSWORD") or None,
+        username=config.get("REDIS_USERNAME") or None,
+        password=config.get("REDIS_PASSWORD") or None,
         ssl=use_tls,
         socket_connect_timeout=5,
         socket_timeout=5,

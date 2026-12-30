@@ -1,9 +1,10 @@
-"""Check pickle file paths supplied on the command line or in env/.env."""
+"""Check pickle file paths supplied on the command line or in env/.env.local."""
 import argparse
-import os
+import sys
 from pathlib import Path
 
-from dotenv import load_dotenv
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from src.config import load_config
 
 
 def check_file(label: str, file_path: Path) -> bool:
@@ -26,18 +27,18 @@ def check_file(label: str, file_path: Path) -> bool:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Check that pickle files exist and are readable.")
-    parser.add_argument("path", nargs="?", help="Check a single file instead of the paths in env/.env")
+    parser.add_argument("path", nargs="?", help="Check a single file instead of the paths in env/.env.local")
     args = parser.parse_args()
 
     if args.path:
         success = check_file("File", Path(args.path))
     else:
-        load_dotenv(Path(__file__).resolve().parents[2] / "env" / ".env")
+        config = load_config()
         success = True
         for name in ("VECTOR_PKL_V50", "VECTOR_PKL_V51", "VECTOR_PKL_V60", "VECTOR_PKL_GENIO"):
-            path = os.environ.get(name)
+            path = config.get(name)
             if not path or not path.strip():
-                print(f"{name}: path is not set in env/.env")
+                print(f"{name}: path is not set in the environment or env/.env.local")
                 success = False
             elif not check_file(name, Path(path)):
                 success = False

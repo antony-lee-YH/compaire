@@ -54,14 +54,14 @@ python -m pip install -r requirements.txt
 | 檔案 | 用途 |
 |---|---|
 | `env/.env.example` | 設定範本 |
-| `env/.env` | 一般連線檔與效能測試 |
-| `env/.env.dev` | V50 / V51 / V60 版本比對 |
+| `env/.env.local` | Pickle、Redis 與 Azure 共用設定 |
+
+所有相關腳本均讀取 `env/.env.local`；已設定的環境變數優先於檔案中的值。效能測試的 `--host` 與 `--port` 參數可覆蓋 Redis 主機及連接埠。
 
 先複製範本：
 
 ```powershell
-Copy-Item env\.env.example env\.env
-Copy-Item env\.env.example env\.env.dev
+Copy-Item env\.env.example env\.env.local
 ```
 
 然後填入實際設定：
@@ -104,7 +104,7 @@ python test\integration\test_redis_connection.py
 python test\integration\test_azure_blob_connection.py
 ```
 
-檢查 `env/.env` 中的 Pickle 路徑：
+檢查環境變數或 `env/.env.local` 中的 Pickle 路徑（四個 `VECTOR_PKL_*` 設定皆須填入）：
 
 ```powershell
 python test\integration\test_pickle_exists.py
@@ -136,7 +136,7 @@ python src\compare_v51_redis.py
 python src\compare_v60_redis.py
 ```
 
-版本比對腳本從 `env/.env.dev` 讀取設定，並執行唯讀的 Redis `SCAN` 與 `HGET` 操作，不會清除或修改 Redis 資料。
+版本比對腳本從環境變數或 `env/.env.local` 讀取設定，並執行唯讀的 Redis `SCAN` 與 `HGET` 操作，不會清除或修改 Redis 資料。
 
 比對結果會寫入：
 

@@ -10,7 +10,7 @@
   set AZURE_STORAGE_CONNECTION_STRING=<連線字串>      (PowerShell: $env:AZURE_STORAGE_CONNECTION_STRING="...")
   python compare_pickle_azure_blob.py [--n 200] [--big-count 3] [--big-mb 8] [--workers 16]
 
-連線字串只從環境變數讀取,不會寫進檔案或印出。
+連線字串從環境變數或 env/.env.local 讀取,不會印出。
 本機沒有 Azure 帳號時,可用 Azurite 模擬器,連線字串用 "UseDevelopmentStorage=true"。
 沒有連線字串或沒裝套件時,只會執行 pickle 的部分。
 腳本只會建立並刪除自己產生的暫時容器(名稱 cmp-pickle-xxxx),不會動到既有容器。
@@ -25,11 +25,7 @@ import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
-try:
-    from dotenv import load_dotenv
-    load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "env", ".env"))
-except ImportError:
-    pass
+from config import load_config
 
 try:
     from azure.storage.blob import BlobServiceClient
@@ -71,11 +67,11 @@ def print_table(title, rows):
         print(f"{name:<20}{fmt(a):>14}{fmt(b):>16}{ratio:>14}")
 
 
-def connect():
+def connect(config: dict[str, str]):
     if BlobServiceClient is None:
         print("[略過 Azure] 未安裝 azure-storage-blob (pip install azure-storage-blob)")
         return None, None
-    conn = os.environ.get("AZURE_STORAGE_CONNECTION_STRING")
+    conn = config.get("AZURE_STORAGE_CONNECTION_STRING")
     if not conn:
         print("[略過 Azure] 未設定環境變數 AZURE_STORAGE_CONNECTION_STRING")
         return None, None
@@ -233,7 +229,7 @@ def main():
     ap.add_argument("--workers", type=int, default=16)
     args = ap.parse_args()
 
-    svc, container = connect()
+    svc, container = connect(load_config())
     data = {i: make_record(i) for i in range(args.n)}
     try:
         with tempfile.TemporaryDirectory() as tmp:

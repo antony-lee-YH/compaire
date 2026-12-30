@@ -1,19 +1,18 @@
-"""Verify Azure Blob Storage connectivity using env/.env."""
-import os
+"""Verify Azure Blob Storage connectivity using env/.env.local."""
+import sys
 from pathlib import Path
 
 from azure.core.exceptions import AzureError
 from azure.storage.blob import BlobServiceClient
-from dotenv import load_dotenv
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from src.config import load_config
 
 
 def main() -> int:
-    env_file = Path(__file__).resolve().parents[2] / "env" / ".env"
-    load_dotenv(env_file)
-
-    connection_string = os.environ.get("AZURE_STORAGE_CONNECTION_STRING")
+    connection_string = load_config().get("AZURE_STORAGE_CONNECTION_STRING")
     if not connection_string:
-        print(f"Missing AZURE_STORAGE_CONNECTION_STRING in {env_file}")
+        print("Missing AZURE_STORAGE_CONNECTION_STRING in the environment or env/.env.local")
         return 1
 
     client = None
