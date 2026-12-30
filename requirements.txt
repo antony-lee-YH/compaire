@@ -1,0 +1,6 @@
+# pickle、sqlite3 為 Python 標準庫,不需安裝
+redis>=5.0
+azure-storage-blob>=12.19
+python-dotenv>=1.0
+numpy>=1.26
+pandas>=3.1.2
